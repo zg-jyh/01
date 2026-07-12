@@ -291,3 +291,534 @@ button->setFixedsize(400,200);
 在connect()函数中，从左往右的参数依次为：connect(发送者, &发送者类::信号, 接收者, &接收者类::槽函数);
 
 在上述示例代码中的结果运行后按钮就是直接关闭窗口。
+
+# 第三章 在QT中运用UI界面进行设置并且编写小型项目计算机
+
+## 3.1 UI界面
+
+![image-20260712192143250](C:\Users\34122\AppData\Roaming\Typora\typora-user-images\image-20260712192143250.png)
+
+在第二章的代码中，创建项目时我们是没有勾选“创建界面”这一选项的。勾上会有什么呢？
+
+![image-20260712192335793](C:\Users\34122\AppData\Roaming\Typora\typora-user-images\image-20260712192335793.png)
+
+可以发现仅仅多了一个.ui文件，这个文件可以双击打开。打开后就会像下面这样：
+
+![image-20260712192451674](C:\Users\34122\AppData\Roaming\Typora\typora-user-images\image-20260712192451674.png)
+
+此时我们设计界面时便可按照这个来进行设计。只需从左侧拖动对象到右边即可，右键对象可以直接用设定好的一些信号，从而来编写槽。上述文件是设计的一个打开文件的小项目，里面涉及到的对象有label，push button和line edit。
+
+右下角可以设置界面大小这些，以及字体大小。
+>当然，这样不是说之前学的就没什么用了，实际上，之前学的代码仍有相当大的用处。
+
+下面给出示例代码：
+```
+#include "widget.h"
+#include "ui_widget.h"
+
+Widget::Widget(QWidget *parent) :
+    QWidget(parent),
+    ui(new Ui::Widget)
+{
+    ui->setupUi(this);
+}
+
+Widget::~Widget()
+{
+    delete ui;
+}
+
+void Widget::on_pushButton_clicked()
+{
+    QString user=ui->lineEdit->text();
+    QProcess *p=new QProcess(this);
+    p->start(user);
+}
+
+void Widget::on_pushButton_2_clicked()
+{
+    this->close();
+}
+```
+
+可以发现自己拖动时的对象和建立的信号槽都会在里面有所体现
+
+对于里面涉及到了一些新的没见过的类及其成员函数。下面给出说明：
+
+### 3.1.1 QString类
+
+#### 1. 查找与定位（找运算符、找位置）
+
+| 函数                       | 说明                                                       | 用法示例                          |
+| :------------------------- | :--------------------------------------------------------- | :-------------------------------- |
+| **`indexOf(str)`**         | 查找子串第一次出现的位置（索引从 0 开始），找不到返回 -1。 | `int pos = str.indexOf('+');`     |
+| **`contains(str)`**        | 判断是否包含某个子串，返回 `true` 或 `false`。             | `if(str.contains('+'))`           |
+| **`lastIndexOf(str)`**     | 从末尾开始往前找（适合处理连续运算）。                     | `int pos = str.lastIndexOf('+');` |
+| **`count()` / `length()`** | 返回字符串的长度（字符个数）。                             | `int len = str.length();`         |
+
+------
+
+#### 2. 截取与裁剪（提取数字）
+
+找到运算符位置后，用这些函数把左边的 `"12"` 和右边的 `"34"` 切出来。
+
+| 函数               | 说明                                                     | 用法示例                                       |
+| :----------------- | :------------------------------------------------------- | :--------------------------------------------- |
+| **`left(n)`**      | 从左边取 `n` 个字符。                                    | `QString leftStr = str.left(pos);`             |
+| **`right(n)`**     | 从右边取 `n` 个字符。                                    | `QString rightStr = str.right(len - pos - 1);` |
+| **`mid(pos, n)`**  | 从 `pos` 位置开始取 `n` 个字符（`n` 可省略，取到末尾）。 | `QString rightStr = str.mid(pos + 1);`         |
+| **`trimmed()`**    | 去掉字符串首尾的空格。                                   | `str.trimmed();`                               |
+| **`simplified()`** | 去掉首尾空格，并把中间连续空格合并成一个。               | 输入 `" 12 + 34 "` → 变成 `"12 + 34"`          |
+
+------
+
+#### 3. 类型转换
+
+你在上一个问题里问的就是这组，计算器必须靠它们把文字变成数字，再把数字变回文字。
+
+| 函数                       | 说明                                      | 用法示例                             |
+| :------------------------- | :---------------------------------------- | :----------------------------------- |
+| **`toDouble(bool \*ok)`**  | 转成 `double` 浮点数，`ok` 标记是否成功。 | `double num = str.toDouble(&ok);`    |
+| **`toInt(bool \*ok)`**     | 转成 `int` 整数。                         | `int num = str.toInt(&ok);`          |
+| **`QString::number(num)`** | **静态函数**，把数字转成 `QString`。      | `QString s = QString::number(3.14);` |
+| **`setNum(num)`**          | 成员函数，把数字存入字符串（用法类似）。  | `str.setNum(3.14);`                  |
+
+------
+
+#### 4. 修改与清理
+
+当用户按“退格”或“清空”时，需要用这些函数操作输入框里的文字。
+
+| 函数                         | 说明                                         | 用法示例                    |
+| :--------------------------- | :------------------------------------------- | :-------------------------- |
+| **`append(str)`**            | 在末尾追加字符串。                           | `str.append("5");`          |
+| **`prepend(str)`**           | 在开头插入字符串。                           | `str.prepend("-");`         |
+| **`remove(pos, n)`**         | 从 `pos` 位置删除 `n` 个字符。               | `str.remove(0, 1);`         |
+| **`replace(pos, n, after)`** | 从 `pos` 位置开始，将 `n` 个字符替换为新串。 | `str.replace(2, 1, "*");`   |
+| **`clear()`**                | 清空字符串（变成空串）。                     | `str.clear();`              |
+| **`isEmpty()`**              | 判断是否为空串（长度为 0）。                 | `if(str.isEmpty()) return;` |
+
+------
+
+#### 5. 几个额外的实用锦囊
+
+- **`split(separator)`**：按分隔符拆分成字符串列表。
+  如果你想支持 `"12+34+56"` 连续加法，可以用 `QStringList list = str.split('+');`，一次性得到所有数字。
+- **`arg()`**：用于文本格式化，比如 `QString("结果是 %1").arg(result)`。
+- **`toLower()` / `toUpper()`**：大小写转换（如果你后面做进制转换输入字母时有用）。
+
+
+
+### 3.1.2QLineEdit 类：单行文本输入框
+
+`QLineEdit` 是你界面上的那个输入框 (`lineEdit`)，它的主要功能就是让用户输入和编辑单行文本。
+
+#### 构造函数
+
+用于创建对象：
+
+- `QLineEdit(QWidget *parent = nullptr)`
+- `QLineEdit(const QString &contents, QWidget *parent = nullptr)`
+
+#### 常用成员函数
+
+这些都是你之后可能会频繁用到的：
+
+- **获取/设置文本**：
+  - `QString text() const`：获取输入框中的文本。
+  - `void setText(const QString &)`：设置输入框的文本。
+  - `void insert(const QString &)`：在光标位置插入文本。
+  - `QString displayText() const`：获取当前显示的文本（对密码框等有用）。
+- **选择/编辑文本**：
+  - `void selectAll()`：全选文本。
+  - `void setSelection(int start, int length)`：选中指定范围的文本。
+  - `bool hasSelectedText() const`：判断是否有文本被选中。
+  - `void cut()` / `void copy()` / `void paste()`：对选中的文本进行剪切、复制、粘贴。
+  - `void backspace()`：删除光标前的一个字符。
+- **占位符**：
+  - `void setPlaceholderText(const QString &)`：设置输入框为空时显示的灰色提示文字。
+- **信号**（常用）：
+  - `void textChanged(const QString &text)`：文本内容**每次变化**时都会触发。
+  - `void textEdited(const QString &text)`：文本被**用户编辑**时触发（通过程序修改不会触发）。
+  - `void returnPressed()`：用户在输入框中按下**回车键**时触发。
+
+> 在代码中，`QString user = ui->lineEdit->text();` 这行就用到了 `text()` 函数，来获取用户在输入框中输入的内容。
+
+### 3.1.3 QProcess 类：启动外部程序
+
+`QProcess` 就像一个“万能启动器”，可以让你在Qt程序中**启动另一个程序**（如记事本、浏览器）或执行系统命令（如 `dir`, `ls`）。它可以与这个新程序进行交互，比如读取它的输出信息。
+
+#### 构造函数
+
+- `QProcess(QObject *parent = nullptr)`
+
+#### 核心成员函数
+
+在 `on_pushButton_clicked()` 函数中，你只用到了 `start()`，但这只是它能力的冰山一角。
+
+- **启动与状态**：
+  - `void start(const QString &program, const QStringList &arguments)`：启动外部程序。
+  - `void start(const QString &command)`：启动一个命令。
+  - `QProcess::ProcessState state() const`：获取进程当前状态（未运行、正在启动、运行中）。
+  - `void kill()`：强制终止进程。
+  - `void terminate()`：尝试正常终止进程。
+  - `bool waitForFinished(int msecs = 30000)`：阻塞等待进程结束。
+- **输入/输出交互**（`QProcess` 继承自 `QIODevice`）：
+  - `void write(const QByteArray &data)`：向进程的标准输入写入数据。
+  - `QByteArray readAllStandardOutput()`：读取进程的标准输出（即程序打印到屏幕的内容）。
+  - `QByteArray readAllStandardError()`：读取进程的错误输出。
+- **信息获取**：
+  - `qint64 processId() const`：获取进程的ID。
+  - `int exitCode() const`：获取进程的退出代码。
+  - `QProcess::ExitStatus exitStatus() const`：获取进程的退出状态（正常退出或崩溃）。
+- **信号**（常用）：
+  - `void started()`：进程成功启动时触发。
+  - `void finished(int exitCode, QProcess::ExitStatus exitStatus)`：进程结束时触发。
+  - `void errorOccurred(QProcess::ProcessError error)`：发生错误时触发。
+  - `void readyReadStandardOutput()`：有标准输出可读时触发。
+  - `void readyReadStandardError()`：有错误输出可读时触发。
+  
+  ## 3.2 小型计算器的编写
+  
+  ### 3.2.1 思路整理
+  
+  首先编写计算器时，我首先考虑界面，这个很简单，我们也看过许多这里不多赘述。其次是如何实现计算。
+  
+  需要理清楚的是，用户首先输入的基本上都是字符串，所以我们要进行一个转化，转化函数在上文有所提到，在QString类中有，不多阐述了。然后呢？我们也需要识别运算符来进行运算。但是问题又来了，识别和转化必然不在一个函数内，用普通变量声明自然不行，如果申请内存空间的话，后面连续加减不一定行，那怎么办呢？这里笔者给出自己的思路：声明一个静态数组和一个静态变量来记录识别的空间和数字的个数，对于运算符也是同理。在每次按下运算符时进行字符转化，然后再按下等于时识别记录的符合和字符来进行计算并在最后得出结果。
+  
+  除此以外，还要考虑用户在使用时会出现的一些异常行为进行检测和处理。
+  
+  ### 3.2.2 界面的设计
+  
+  ![image-20260712205827607](C:\Users\34122\AppData\Roaming\Typora\typora-user-images\image-20260712205827607.png)
+  
+  
+
+我设计成这样，但是一个一个地点并且绑定信号槽确实有点枯燥乏味，如同下面这样：
+```
+void Widget::on_pushButton_1_clicked()
+{
+    ui->lineEdit->insert("1");
+}
+
+void Widget::on_pushButton_2_clicked()
+{
+    ui->lineEdit->insert("2");
+}
+
+void Widget::on_pushButton_3_clicked()
+{
+    ui->lineEdit->insert("3");
+}
+
+void Widget::on_pushButton_4_clicked()
+{
+    ui->lineEdit->insert("4");
+}
+
+void Widget::on_pushButton_5_clicked()
+{
+    ui->lineEdit->insert("5");
+}
+
+void Widget::on_pushButton_6_clicked()
+{
+    ui->lineEdit->insert("6");
+}
+
+void Widget::on_pushButton_7_clicked()
+{
+    ui->lineEdit->insert("7");
+}
+
+void Widget::on_pushButton_8_clicked()
+{
+    ui->lineEdit->insert("8");
+}
+
+void Widget::on_pushButton_9_clicked()
+{
+    ui->lineEdit->insert("9");
+}
+
+void Widget::on_pushButton_0_clicked()
+{
+    ui->lineEdit->insert("0");
+}
+```
+
+为此，我们有一些特殊的解决方式。
+
+我们来看下面这一段代码：
+```
+void Widget::onDigitButtonClicked()
+{
+    QPushButton *clickedBtn = qobject_cast<QPushButton*>(sender());
+    if (!clickedBtn) return;
+    QString digit = clickedBtn->text();
+    ui->lineEdit->insert(digit);
+}
+void Widget::setupDigitButtons()
+{
+    QList<QPushButton*> allButtons = this->findChildren<QPushButton*>();
+    for (QPushButton *btn : allButtons) {
+        bool isNumber;
+        btn->text().toInt(&isNumber);
+        if (isNumber) {
+            connect(btn, &QPushButton::clicked, this, &Widget::onDigitButtonClicked);
+        }
+    }
+}
+```
+
+这里面也涉及到一些陌生的类，但目前我们先不讨论这个。这一段代码就把所以的数字绑在一个信号槽上面，并且可以根据信号源来改变自己的反应。下面来详细解释一下：
+
+首先onDigitButtonClicked是一个槽函数，里面定义了对于信号源的信号槽。sender是QObject里面的函数，用于返回信号源的指针，可以看到这个指针也进行了一个数据的转换。此后的text()函数会返回按钮的文本，这是判断按钮是数字还是运算符的重要依据。
+
+对于setupDigitButtons函数，首先QList是一个类似与vector的容器模板，findChildren则用来寻找this中相关的对象，其**函数原型如下：**：
+
+cpp
+
+```
+QList<T> QObject::findChildren(const QString &name = QString(), 
+                               Qt::FindChildOptions options = Qt::FindChildrenRecursively) const
+```
+
+
+
+
+
+**参数解析**：
+
+1. **模板参数 `<T>`**：指定你要查找的对象类型，比如 `QPushButton*`、`QLineEdit*` 等。
+2. **`name`**：可选参数，用于按对象的 `objectName` 进行精确查找。如果留空，则返回所有该类型的子对象。
+3. **`options`**：查找选项，决定是只查直接子对象，还是递归查找所有后代。
+   - `Qt::FindDirectChildrenOnly`：只查找直接子对象。
+   - `Qt::FindChildrenRecursively`：递归查找所有子对象（**默认值**）。
+
+但是找到之后里面还混有运算符，所以里面进行了筛选，在for循环中把运算符这些筛了出去。之后把与其信号槽连接起来就行了。
+
+类似的，对于运算符我们同样可以这样做，这里我们给出完整的代码：
+```
+#include "widget.h"
+#include "ui_widget.h"
+#include<string>
+static int cou_num=0;
+static double num[100];
+static int cou_op=0;
+static QChar op[100];
+Widget::Widget(QWidget *parent) :
+    QWidget(parent),
+    ui(new Ui::Widget)
+{
+    ui->setupUi(this);
+    setupDigitButtons();
+    find_oper();
+}
+
+Widget::~Widget()
+{
+    delete ui;
+}
+void resetCalculator()
+{
+    cou_num = 0;
+    cou_op = 0;
+}
+static double getCurrentNumberFromLineEdit(QLineEdit *lineEdit)
+{
+    QString expr = lineEdit->text();
+    if (expr.isEmpty()) return 0.0;
+    int lastOpPos = -1;
+    int pos;
+    pos = expr.lastIndexOf('+'); if (pos > lastOpPos) lastOpPos = pos;
+    pos = expr.lastIndexOf('-'); if (pos > lastOpPos) lastOpPos = pos;
+    pos = expr.lastIndexOf('*'); if (pos > lastOpPos) lastOpPos = pos;
+    pos = expr.lastIndexOf('/'); if (pos > lastOpPos) lastOpPos = pos;
+
+    QString numStr;
+    if (lastOpPos == -1)
+        numStr = expr;
+    else
+        numStr = expr.mid(lastOpPos + 1).trimmed();
+
+    bool ok;
+    double val = numStr.toDouble(&ok);
+    return ok ? val : 0.0;
+}
+void Widget::onDigitButtonClicked()
+{
+    QPushButton *clickedBtn = qobject_cast<QPushButton*>(sender());
+    if (!clickedBtn) return;
+    QString digit = clickedBtn->text();
+    ui->lineEdit->insert(digit);
+}
+void Widget::setupDigitButtons()
+{
+    QList<QPushButton*> allButtons = this->findChildren<QPushButton*>();
+    for (QPushButton *btn : allButtons) {
+        bool isNumber;
+        btn->text().toInt(&isNumber);
+        if (isNumber) {
+            connect(btn, &QPushButton::clicked, this, &Widget::onDigitButtonClicked);
+        }
+    }
+}
+void Widget::find_oper()
+{
+    QList<QPushButton*> allButtons = this->findChildren<QPushButton*>();
+    for (QPushButton *btn : allButtons) {
+        QString text = btn->text();
+        if (text == "+" || text == "-" || text == "*" || text == "/") {
+            connect(btn, &QPushButton::clicked, this, &Widget::onopclicked);
+        }
+    }
+}
+void Widget::onopclicked()
+{
+    QPushButton *clickedBtn = qobject_cast<QPushButton*>(sender());
+    if (!clickedBtn) return;
+    double curNum = getCurrentNumberFromLineEdit(ui->lineEdit);
+    num[cou_num] = curNum;
+    cou_num++;
+    QString opText = clickedBtn->text();
+    op[cou_op] = opText[0];
+    cou_op++;
+    ui->lineEdit->insert(opText);
+}
+
+void Widget::on_pushButton_back_clicked()
+{
+    QString user = ui->lineEdit->text();
+        if (user.isEmpty()) return;
+         QChar lastChar =user[user.length() - 1];
+        if (lastChar == '+' || lastChar == '-' || lastChar == '*' || lastChar == '/') {
+            if (cou_num > 0 && cou_op > 0) {
+                cou_num--;
+                cou_op--;
+            }
+            ui->lineEdit->backspace();
+        } else {
+            ui->lineEdit->backspace();
+        }
+}
+void Widget::on_pushButton_c_clicked()
+{
+    QString use=ui->lineEdit->text();
+    use.clear();
+    ui->lineEdit->setText(use);
+    resetCalculator();
+}
+void Widget::on_pushButton_equall_clicked()
+{
+    QString expr = ui->lineEdit->text();
+    if (expr.isEmpty()) return;
+    int lastOpPos = -1;
+    int pos;
+    pos = expr.lastIndexOf('+'); if (pos > lastOpPos) lastOpPos = pos;
+    pos = expr.lastIndexOf('-'); if (pos > lastOpPos) lastOpPos = pos;
+    pos = expr.lastIndexOf('*'); if (pos > lastOpPos) lastOpPos = pos;
+    pos = expr.lastIndexOf('/'); if (pos > lastOpPos) lastOpPos = pos;
+    if (lastOpPos == -1) {
+        return;
+    }
+    QString lastNumStr = expr.mid(lastOpPos + 1).trimmed();
+    if (lastNumStr.isEmpty()) {
+        return;
+    }
+
+    bool ok;
+    double lastNum = lastNumStr.toDouble(&ok);
+    if (!ok) {
+        ui->lineEdit->setText("错误");
+        resetCalculator();
+        return;
+    }
+    num[cou_num] = lastNum;
+    cou_num++;
+    int i = 0;
+    while (i < cou_op) {
+        if (op[i] == '*' || op[i] == '/') {
+            double left = num[i];
+            double right = num[i + 1];
+            double result;
+
+            if (op[i] == '*') {
+                result = left * right;
+            } else { // 除法
+                if (right == 0.0) {
+                    ui->lineEdit->setText("除数不能为0");
+                    resetCalculator();
+                    return;
+                }
+                result = left / right;
+            }
+            num[i] = result;
+            for (int j = i + 1; j < cou_num - 1; ++j) {
+                num[j] = num[j + 1];
+            }
+            cou_num--;
+            for (int j = i; j < cou_op - 1; ++j) {
+                op[j] = op[j + 1];
+            }
+            cou_op--;
+
+
+        } else {
+            i++;
+        }
+    }
+    double result = num[0];
+    for (int i = 0; i < cou_op; ++i) {
+        if (op[i] == '+') {
+            result += num[i + 1];
+        } else if (op[i] == '-') {
+            result -= num[i + 1];
+        }
+    }
+    ui->lineEdit->setText(QString::number(result, 'f', 2));
+    resetCalculator();
+
+}
+```
+
+其中对于加减乘除进行了如上的操作，其基本符合最开始的思路，并且针对一些异常情况进行了处理。
+
+### 3.2.3 里面涉及的类的知识
+
+### `QList` 常用成员函数
+
+`findChildren` 返回的是一个 `QList` 列表，因此掌握 `QList` 的常用操作至关重要。`QList` 是 Qt 中最常用的动态数组容器。
+
+**常用函数分类表**：
+
+| 分类         | 函数                 | 说明                                           |
+| :----------- | :------------------- | :--------------------------------------------- |
+| **添加元素** | `append(value)`      | 在列表末尾添加一个元素。                       |
+|              | `prepend(value)`     | 在列表头部添加一个元素。                       |
+|              | `insert(i, value)`   | 在索引 `i` 的位置插入一个元素。                |
+| **访问元素** | `[i]` 或 `at(i)`     | 访问索引 `i` 的元素。                          |
+|              | `first()`            | 访问第一个元素，**列表必须非空**。             |
+|              | `back()`             | 访问最后一个元素，**列表必须非空**。           |
+| **删除元素** | `removeAt(i)`        | 删除索引 `i` 的元素。                          |
+|              | `removeFirst()`      | 删除第一个元素。                               |
+|              | `removeLast()`       | 删除最后一个元素。                             |
+|              | `clear()`            | 删除所有元素。                                 |
+| **查询信息** | `size()` / `count()` | 返回列表中元素的个数。                         |
+|              | `isEmpty()`          | 如果列表为空，返回 `true`。                    |
+|              | `contains(value)`    | 如果列表包含 `value`，返回 `true`。            |
+|              | `indexOf(value)`     | 返回 `value` 第一次出现的索引，未找到返回 -1。 |
+
+### `QObject` 常用成员函数
+
+`QObject` 是 Qt 对象模型的核心，几乎所有重要的类（包括 `QWidget`）都继承自它。除了 `findChildren`，它还有很多常用功能：
+
+| 函数                               | 说明                                                         |
+| :--------------------------------- | :----------------------------------------------------------- |
+| `objectName()` / `setObjectName()` | 获取/设置对象的名称，常用于 `findChild` 和 `findChildren` 的查找。 |
+| `inherits(className)`              | 检查一个对象是否继承自某个类。                               |
+| `isWidgetType()`                   | 快速检查对象是否是一个窗口部件（Widget），比 `inherits()` 更快。 |
+| `deleteLater()`                    | 安全地删除一个对象，在当前事件循环结束后才执行删除。         |
+| `connect()` / `disconnect()`       | 建立/断开信号与槽的连接。                                    |
+| `sender()`                         | 在槽函数中，获取发射信号的对象的指针。                       |
+| `children()`                       | 返回一个包含所有**直接**子对象的列表。                       |
