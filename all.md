@@ -822,3 +822,443 @@ void Widget::on_pushButton_equall_clicked()
 | `connect()` / `disconnect()`       | 建立/断开信号与槽的连接。                                    |
 | `sender()`                         | 在槽函数中，获取发射信号的对象的指针。                       |
 | `children()`                       | 返回一个包含所有**直接**子对象的列表。                       |
+
+# 第四章 QT中的定时启动和文件操作
+
+## 4.1 定时启动
+
+在生活中有时会有那种弹窗广告几秒换一次，这背后的原理就是定时。定时需要用到QTimer类，其介绍如下：
+
+### 4.1.2  QTimer类
+
+`QTimer` 是 Qt 中处理定时任务的核心类，它提供**重复定时**和**单次定时**两种模式。它的核心机制是：当设定的时间间隔一到，它就会发出 `timeout()` 信号，你只需要将这个信号连接到你想执行的槽函数即可。
+
+下面是它的信号和常用函数的详细说明。
+
+------
+
+### 📡 信号 (Signals)
+
+`QTimer` 只有一个核心信号：
+
+- **`void timeout()`**
+  - **说明**：这是 `QTimer` 最主要的信号。当定时器超时时，这个信号就会被发射。
+  - **用法**：将 `timeout()` 信号连接到你想定时执行的函数。
+
+------
+
+### 🛠️ 常用成员函数 (Public Functions)
+
+这些是控制定时器行为和获取状态的核心函数。
+
+| 函数                                      | 说明                                                         |
+| :---------------------------------------- | :----------------------------------------------------------- |
+| **`void start()`**                        | **启动定时器**。如果定时器已经在运行，它会先停止再重新开始。 |
+| **`void start(int msec)`**                | **启动定时器并设置超时时间**。`msec` 单位是毫秒，相当于调用了 `setInterval(msec)` 后再 `start()`。 |
+| **`void stop()`**                         | **停止定时器**。一旦停止，`timeout()` 信号将不再发出。       |
+| **`void setInterval(int msec)`**          | **设置超时时间间隔**，单位为毫秒。                           |
+| **`int interval() const`**                | **获取当前的超时时间间隔**，单位为毫秒。                     |
+| **`void setSingleShot(bool singleShot)`** | **设置定时器模式**。`true` 为单次触发（只超时一次），`false`（默认）为重复触发。 |
+| **`bool isSingleShot() const`**           | **检查定时器是否为单次触发模式**。                           |
+| **`bool isActive() const`**               | **检查定时器是否正在运行**。                                 |
+
+------
+
+### ✨ 静态成员函数 (Static Public Members)
+
+这是一个非常便捷的静态函数，用于创建**一次性定时器**，无需手动创建 `QTimer` 对象。
+
+- **`void singleShot(int msec, const QObject \*receiver, const char \*member)`**
+  - **说明**：在 `msec` 毫秒后，执行由 `receiver` 和 `member` 指定的槽函数。这个定时器是单次的，且会在 `msec` 时间到后自动销毁。
+
+
+
+
+
+即先用start设定一个值(单位为毫秒)然后每隔一段时间就行触发信号，这里可以先看一个简单的例子：
+
+```
+#include "widget.h"
+#include "ui_widget.h"
+
+Widget::Widget(QWidget *parent) :
+    QWidget(parent),
+    ui(new Ui::Widget)
+{
+    ui->setupUi(this);
+    time=new QTimer(this);
+    timing=new QTimer(this);
+    connect(time,&QTimer::timeout,this,&Widget::time_on);
+    connect(timing,&QTimer::timeout,this,&Widget::pic_chan);
+    cou_in=0;
+}
+
+Widget::~Widget()
+{
+    delete ui;
+}
+
+void Widget::time_on(){
+
+    if (cou_in >= countDownStr.length()) {
+        time->stop();
+        cou_in = 0;
+        return;
+    }
+    ui->label_2->setText(QString(countDownStr[cou_in]));
+    cou_in++;
+}
+void Widget::pic_chan(){
+    QPixmap gu(":/诶嘿.png");
+    ui->label_2->setPixmap(gu);
+}
+
+void Widget::on_pushButton_clicked()
+{
+    time->start(1000);
+
+}
+
+void Widget::on_pushButton_2_clicked()
+{
+    timing->start(1000);
+}
+```
+上面是用按钮来触发start然后引发信号从而执行对应的信号槽，信号槽用connect来连接。、
+
+上面也涉及到了展示图片，介绍如下：
+
+### 4.1.3 图片的展示
+
+首先我们的图片是用**label**布局对象来实现的，利用setPixmap函数来进行设置，这个函数传递的是Pixmap对象，因为这其中没怎么涉及太多，故不在此做详细的介绍。其初始化非常简单：
+>QPixmap 类名（“文件路径（最好是相对路径）”）
+
+初始化后再利用这个函数即可。通常，我们会把文件放在一个resouerce文件中：
+
+![image-20260713171606544](C:\Users\34122\AppData\Roaming\Typora\typora-user-images\image-20260713171606544.png)
+
+右键里面的文件便可直接得到其相对路径。该文件的创建需要右键项目文件夹->添加新文件->QT，即可看到resouerce file就是这个。右键这个.qrc文件即可添加。当然，我建议添加时把文件复制到项目文件夹中会好一点。
+
+
+
+## 4.2 记事本项目
+
+打开一个记事本，里面映入眼帘的就是最上面那一排按钮和其对应的功能，例如保存新建和编辑这些，那么我们能不能自己写一个呢？
+
+其实是可以的，那么我们可以先设计一个界面：
+
+![image-20260713185740675](C:\Users\34122\AppData\Roaming\Typora\typora-user-images\image-20260713185740675.png)
+
+文件按钮里面有新建，打开和另存为。这里我们先从打开开始，因为确实很简单。这里我们要先打开那个界面。需要用到以下内容：
+
+### 4.2.1 打开功能
+
+`QFileDialog::getOpenFileName` 是 Qt 中最常用的标准对话框之一，用于**让用户选择一个已存在的文件**（单选）。它是一个**静态成员函数**，这意味着你不需要 `new` 一个 `QFileDialog` 对象，直接通过类名调用即可，非常方便。
+
+下面是它的完整原型、参数详解、使用示例和避坑指南。
+
+------
+
+### 📝 函数原型
+
+cpp
+
+```
+QString QFileDialog::getOpenFileName(
+    QWidget *parent = nullptr,                // 1. 父窗口
+    const QString &caption = QString(),       // 2. 对话框标题
+    const QString &dir = QString(),           // 3. 默认打开路径
+    const QString &filter = QString(),        // 4. 文件类型过滤器
+    QString *selectedFilter = nullptr,        // 5. 选中的过滤器（输出参数）
+    QFileDialog::Options options = QFileDialog::Options() // 6. 选项控制
+);
+```
+
+
+
+------
+
+### 🔍 参数详解
+
+#### 1. `parent`（父窗口）
+
+- **作用**：指定对话框的父窗口。对话框会显示在父窗口的中央，并共享任务栏层级。
+- **建议**：一般传入 `this`（当前窗口指针）。
+- **注意**：如果传入 `nullptr`，对话框会作为一个独立窗口显示在屏幕中央，但关闭时不会自动销毁，可能造成内存泄漏风险（虽然对话框退出时会释放，但为了规范，建议传 `this`）。
+
+#### 2. `caption`（标题）
+
+- **作用**：对话框窗口标题栏显示的文本。
+- **示例**：`"请选择要打开的配置文件"`。
+
+#### 3. `dir`（初始目录）
+
+- **作用**：对话框打开时默认展示的文件夹路径。
+- **常用写法**：
+  - `QDir::homePath()`：用户主目录（如 `C:/Users/用户名`）。
+  - `QCoreApplication::applicationDirPath()`：当前程序所在的目录。
+  - `QString(".")`：程序运行时的当前工作目录。
+  - 上一次记忆的路径（通过读取配置文件实现）。
+
+#### 4. `filter`（文件过滤器）—— **重点**
+
+- **作用**：限制对话框中显示的文件类型。格式为：`"描述1 (*.后缀1 *.后缀2);;描述2 (*.后缀3)"`。
+
+- **规则**：
+
+  - 多个规则用两个分号 `;;` 分隔。
+  - 每个规则由“用户看到的描述” + 空格 + “括号中的通配符”组成。
+  - 通配符支持 `*`（匹配任意字符）和 `?`（匹配单个字符）。
+
+- **示例**：
+
+  cpp
+
+  ```
+  // 只显示 txt 文件，下拉框只有一个选项
+  QString f1 = "文本文件 (*.txt)";
+  
+  // 显示图片和文本，下拉框有两个选项
+  QString f2 = "图片文件 (*.png *.jpg *.bmp);;文本文件 (*.txt)";
+  
+  // 显示所有文件（强烈建议加这个兜底，防止用户找不到特殊格式）
+  QString f3 = "所有文件 (*.*)";
+  ```
+
+  
+
+- **显示效果**：在对话框右下角的“文件类型”下拉菜单中，用户可以看到 `"文本文件 (*.txt)"` 和 `"所有文件 (*.*)"` 选项。
+
+#### 5. `selectedFilter`（选中的过滤器）—— **输出参数**
+
+- **作用**：这是一个**指针**，用于接收**用户实际选择的过滤器字符串**。如果不关心用户选了什么过滤器，传 `nullptr` 即可。
+
+- **用法**：
+
+  cpp
+
+  ```
+  QString selected; // 用于接收用户的选择
+  QString fileName = QFileDialog::getOpenFileName(this, "打开", "", "文本(*.txt);;所有(*.*)", &selected);
+  if (!fileName.isEmpty()) {
+      qDebug() << "用户选择的过滤器是:" << selected;
+  }
+  ```
+
+  
+
+- **注意**：即使对话框取消了，这个变量也会被赋值为默认的过滤器（即 filter 参数中的第一项）。
+
+#### 6. `options`（选项）
+
+- **作用**：控制对话框的界面行为（比如是否显示隐藏文件、是否只读等）。
+- **常用枚举值**（`QFileDialog::Option`）：
+  - `QFileDialog::ReadOnly`：指示用户只能选择已存在的文件（默认就是）。
+  - `QFileDialog::DontUseNativeDialog`：强制使用 Qt 自绘的对话框（而非系统原生风格），方便进行功能扩展。
+  - `QFileDialog::DontResolveSymlinks`：不解析符号链接（软链接），返回链接自身的路径。
+- **组合使用**：`QFileDialog::Options options = QFileDialog::ReadOnly | QFileDialog::DontUseNativeDialog;`
+
+通过这个函数就可以实现该功能，代买如下：
+
+```
+#include "mainwindow.h"
+#include "ui_mainwindow.h"
+
+MainWindow::MainWindow(QWidget *parent) :
+    QMainWindow(parent),
+    ui(new Ui::MainWindow)
+{
+    ui->setupUi(this);
+    connect(ui->action_O,&QAction::triggered,this,&onOpenFileButtonClicked);
+}
+
+MainWindow::~MainWindow()
+{
+    delete ui;
+}
+void MainWindow::onOpenFileButtonClicked() {
+    QString filter = tr("文本文件 (*.txt);;所有文件 (*)");
+    QString fileName = QFileDialog::getOpenFileName(
+        this,
+        tr("请选择要打开的文件"),
+        QCoreApplication::applicationFilePath(),
+        filter
+    );
+
+    if (!fileName.isEmpty()) {
+        qDebug() << "用户选择的文件路径:" << fileName;
+    } else {
+        qDebug() << "用户取消了选择";
+    }
+}
+```
+
+但是仅仅这样还不够，这只是弄好了界面，但并没有对文件内容有实质性的解析这些，接下来我们做的就是这件事，但是在此之前必须提前说明一些要用到的类及其成员函数：
+
+#### 1. QFile：文件本身（操作员）
+
+`QFile` 是 Qt 提供的文件读写类，它负责和操作系统打交道，去“打开”、“关闭”、“读取”磁盘上的物理文件。
+
+- **常用构造**：`QFile file(路径字符串);`（只是指定了要操作谁，还没真正连接）。
+- **核心方法**：
+  - `bool open(模式)`：**真正去打开文件**。模式常用 `QIODevice::ReadOnly`（只读）或 `QIODevice::WriteOnly`（写入）。**返回值极其重要**（成功返回 `true`，失败返回 `false`）。
+  - `void close()`：操作完必须关掉，释放系统资源。
+  - `QString errorString()`：如果打开失败了，这个函数会告诉你具体原因（比如“权限不够”或“文件不存在”）。
+
+------
+
+#### 2. QMessageBox：报错提醒（喊话器）
+
+它不是用来“写代码”的，而是用来**跳出一个窗口告诉用户发生了什么**。静态方法最常用：
+
+- **`QMessageBox::critical`**：红色的错误图标（出大事了）。
+- **`QMessageBox::information`**：蓝色或白色的小提示（告诉用户“保存成功了”）。
+- **`QMessageBox::warning`**：黄色叹号（警告）。
+
+**用法格式（固定套路）**：
+
+cpp
+
+```
+QMessageBox::critical(this, "窗口标题", "这里写你想说的具体内容");
+```
+
+
+
+------
+
+#### 3. QTextStream：文本流（解码器）
+
+>还有一个.atEnd()成员，用于判断是否到最后
+
+我们打开文件读到的其实是**纯字节（ByteArray）**，如果直接显示给用户，中文会变成乱码。`QTextStream` 的作用就是**自动处理编码转换**（比如 UTF-8 或 GBK），把字节翻译成你能看懂的 `QString`。
+
+- **构造**：`QTextStream stream(&file);`（把文件对象丢给它管理）。
+
+- **核心方法**
+
+  #### A. 显式的写入函数（类似“输出”）
+
+  - **`QTextStream & operator<<(const T &value)`**：最常用，支持所有基础类型和 `QString`。
+  - **`QTextStream & writeString(const QString &string)`**：将字符串写入流，不做额外格式化（和 `<<` 类似，但返回引用，方便链式调用）。
+  - **`QTextStream & putChar(QChar ch)`**：写入单个字符。
+  
+  #### B. 显式的读取函数（类似“输入”）
+  
+  - **`QString readAll()`**：一股脑读完所有内容（你的记事本打开用这个）。
+  - **`QString readLine(qint64 maxlen = 0)`**：读取一行（遇到换行停止），适合读日志。
+  - **`QString read(qint64 maxlen)`**：读取指定长度的字符。
+  - **`bool atEnd() const`**：判断是否读到文件末尾（循环读行时用）。
+  
+  #### C. 状态和控制函数
+  
+  - **`void setCodec(const char \*codecName)`**：**超级重要**！用来指定编码（如 `"UTF-8"`、`"GBK"`）。
+  - **`void setAutoDetectUnicode(bool enabled)`**：是否自动检测文件开头的 BOM（字节顺序标记）。
+  - **`QTextStream::Status status() const`**：检查流状态（`Ok`、`ReadPastEnd`、`WriteFailed` 等）。
+  - **`void flush()`**：强制将缓冲区数据写入底层设备（文件），防止程序崩溃时丢失数据（不过 `close()` 时会自动调用，但为了安全，写入大量数据后可以调一下）。
+>QTextStream类是重载了”<<“和”>>“运算符的
+
+
+
+下面单独 说明一下QFile类中open函数的操纵符：
+    1. 基础模式（选一个，决定“你能干什么”）
+
+| 常量                       | 含义                       |                             备注                             |
+| -------------------------- | :------------------------- | :----------------------------------------------------------: |
+| **`QIODevice::ReadOnly`**  | **只读**。打开文件供读取。 |                    文件不存在则打开失败。                    |
+| **`QIODevice::WriteOnly`** | **只写**。打开文件供写入。 | 默认会**覆盖**原有内容（除非加 `Append`）。文件不存在会自动创建。 |
+| **`QIODevice::ReadWrite`** | **读写**。既能读也能写。   |                    文件不存在则自动创建。                    |
+
+------
+
+  2. 修饰符（可叠加，决定“怎么干”）
+
+| 常量                      | 作用                                                         | 典型场景                                            |
+| ------------------------- | :----------------------------------------------------------- | :-------------------------------------------------- |
+| **`QIODevice::Text`**     | **文本模式**。读写时自动转换换行符（比如 Windows 的 `\r\n` 转成 `\n`）。 | 读写 `.txt`、`.csv`、代码文件等**纯文本**时必加。   |
+| **`QIODevice::Append`**   | **追加模式**。写入的数据全部追加到文件末尾，忽略之前的文件指针。 | 写日志文件，不想覆盖旧内容。                        |
+| **`QIODevice::Truncate`** | **截断模式**。打开文件时**立即清空**文件内容。               | 通常配合 `WriteOnly` 使用，表示“我要重写这个文件”。 |
+| **`QIODevice::NewOnly`**  | 文件不存在时才创建（仅用于底层）。                           | 极少用，了解即可。                                  |
+
+需要单独说明的是：如果是二进制文件的话，不需要额外声明，因为本身就是这样读的，text模式只是把换行符这些转化了一下而已。
+
+
+
+
+
+掌握以上内容后就可以开始编写了，以下给出代码：
+```
+#include "mainwindow.h"
+#include "ui_mainwindow.h"
+
+MainWindow::MainWindow(QWidget *parent) :
+    QMainWindow(parent),
+    ui(new Ui::MainWindow)
+{
+    ui->setupUi(this);
+    connect(ui->action_O,&QAction::triggered,this,&onOpenFileButtonClicked);#进行信号槽的连接
+}
+
+MainWindow::~MainWindow()
+{
+    delete ui;
+}
+void MainWindow::onOpenFileButtonClicked() {
+    QString filter = tr("文本文件 (*.txt);;所有文件 (*)");
+    QString fileName = QFileDialog::getOpenFileName(
+        this,
+        tr("请选择要打开的文件"),
+        QCoreApplication::applicationFilePath(),
+        filter
+    );#打开目录并选，该函数最后会返回一个QString类型的值，为文件地址
+
+    if (!fileName.isEmpty()) {
+        qDebug() << "用户选择的文件路径:" << fileName;
+    } else {
+        qDebug() << "用户取消了选择";
+    }#检查内容是否为空
+    QFile file(fileName);#进行连接
+    if(!file.open(QIODevice::ReadWrite|QIODevice::Text)){
+        QMessageBox::warning(this,"警告：",file.errorString());
+        return;
+    }#打开文件，并且检测文件是否打开成功
+    QTextStream in(&file);#定义一个该类以进行文件内容的提取
+    in.setCodec("UTF-8");#防止乱码
+    QString str="";
+    while(!in.atEnd()){
+        QString tem=in.readLine();
+        str=str+tem;
+    }#一行一行的读取，防止文件过大导致其他异常。也可以用readAll()来全部读取
+    file.close();#关闭文件
+    ui->textEdit->setText(str);#显示再屏幕上
+}
+```
+
+有了写入以后，写出也是理所当然：
+
+```
+void MainWindow::inputtxt(){
+
+
+    QString filePath = QFileDialog::getSaveFileName(
+            this,
+            "另存为",
+            QDir::homePath(),
+            "文本文件 (*.txt);;所有文件 (*.*)"
+        );
+        if (filePath.isEmpty()) return;
+        if (!filePath.endsWith(".txt") && !filePath.contains(".")) {
+            filePath += ".txt";
+        }
+        QFile file(filePath);
+        if (!file.open(QIODevice::WriteOnly | QIODevice::Text)) {
+            QMessageBox::critical(this, "错误", "无法保存文件：\n" + file.errorString());
+            return;
+        }
+
+        QTextStream stream(&file);
+        stream << ui->textEdit->toPlainText();
+        file.close();
+
+}
+```
