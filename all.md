@@ -27,8 +27,10 @@
 git init  #创建本地仓库（初始化）
 git add * #将目录全部文件保存在仓库的暂存区中
 git commit -m"#输入的内容"
-git remote all origin #(网址)  #与仓库建立连接
+git remote all origin（本质上一个名称，该名称代表后面网址） #(网址)  #与仓库建立连接
 git push origin master #推送到仓库中
+# 强制推送，直接用本地的覆盖远程
+git push -f origin #（网址名）
 ```
 ### 1.3.2克隆项目到本地
 
@@ -49,6 +51,7 @@ git reset --hard ID #回滚到指定ID
 git remote set-url origin #(仓库地址)  #换一个远程地址
 git rm --cached #(....)  #删除索引中的记录
 git add #(文件夹名)/  #添加文件夹
+git status #查看目前仓库文件
 ```
 
 # 第二章QT
@@ -951,7 +954,7 @@ void Widget::on_pushButton_2_clicked()
 
 文件按钮里面有新建，打开和另存为。这里我们先从打开开始，因为确实很简单。这里我们要先打开那个界面。需要用到以下内容：
 
-### 4.2.1 打开功能
+### 4.2.1 打开功能和储存功能
 
 `QFileDialog::getOpenFileName` 是 Qt 中最常用的标准对话框之一，用于**让用户选择一个已存在的文件**（单选）。它是一个**静态成员函数**，这意味着你不需要 `new` 一个 `QFileDialog` 对象，直接通过类名调用即可，非常方便。
 
@@ -1262,3 +1265,387 @@ void MainWindow::inputtxt(){
 
 }
 ```
+
+### 4.2.2 快捷键
+
+快捷键在我们的软件中有很大的应用。那么怎么设置呢？这里需要用到QShortcut类。这个类转为快捷键设计，在此我们只介绍基础。
+
+其设置快捷键的代码如下：
+
+```
+    QShortcut *saveShortcut = new QShortcut(QKeySequence("Ctrl+S")#设置快捷键的方式, this#指明“父类”);
+    connect(saveShortcut, &QShortcut::activated, this, &MainWindow::inputtxt#之前设置的槽);
+```
+
+那么整个项目的完整代码如下：
+```
+#include "mainwindow.h"
+#include "ui_mainwindow.h"
+
+MainWindow::MainWindow(QWidget *parent) :
+    QMainWindow(parent),
+    ui(new Ui::MainWindow)
+{
+    ui->setupUi(this);
+    connect(ui->action_O,&QAction::triggered,this,&onOpenFileButtonClicked);
+    connect(ui->action_E,&QAction::triggered,this,&inputtxt);
+    QShortcut *saveShortcut = new QShortcut(QKeySequence("Ctrl+S"), this);
+    connect(saveShortcut, &QShortcut::activated, this, &MainWindow::inputtxt);
+    QShortcut *openShortcut = new QShortcut(QKeySequence("Ctrl+O"), this);
+    connect(openShortcut, &QShortcut::activated, this, &MainWindow::onOpenFileButtonClicked);
+
+}
+
+MainWindow::~MainWindow()
+{
+    delete ui;
+}
+void MainWindow::onOpenFileButtonClicked() {
+    QString filter = tr("文本文件 (*.txt);;所有文件 (*)");
+    QString fileName = QFileDialog::getOpenFileName(
+        this,
+        tr("请选择要打开的文件"),
+        QCoreApplication::applicationFilePath(),
+        filter
+    );
+
+    if (!fileName.isEmpty()) {
+        qDebug() << "用户选择的文件路径:" << fileName;
+    } else {
+        qDebug() << "用户取消了选择";
+    }
+    QFile file(fileName);
+    if(!file.open(QIODevice::ReadWrite|QIODevice::Text)){
+        QMessageBox::warning(this,"警告：",file.errorString());
+        return;
+    }
+    QTextStream in(&file);
+    in.setCodec("UTF-8");
+    QString str="";
+    while(!in.atEnd()){
+        QString tem=in.readLine();
+        str=str+tem+"\n";
+    }
+    file.close();
+    ui->textEdit->setText(str);
+}
+void MainWindow::inputtxt(){
+
+
+    QString filePath = QFileDialog::getSaveFileName(
+            this,
+            "另存为",
+            QDir::homePath(),
+            "文本文件 (*.txt);;所有文件 (*.*)"
+        );
+        if (filePath.isEmpty()) return;
+        if (!filePath.endsWith(".txt") && !filePath.contains(".")) {
+            filePath += ".txt";
+        }
+        QFile file(filePath);
+        if (!file.open(QIODevice::WriteOnly | QIODevice::Text)) {
+            QMessageBox::critical(this, "错误", "无法保存文件：\n" + file.errorString());
+            return;
+        }
+
+        QTextStream stream(&file);
+        stream << ui->textEdit->toPlainText();
+        file.close();
+```
+
+# 第五章 QT中的网络编程
+
+## 5.1 基础网络知识
+
+### 🏠 IP地址（Internet Protocol Address）—— 门牌号
+
+**是什么**：IP地址是网络上每一台设备的唯一标识，就像你家门牌号一样。没有它，数据包就找不到目的地。
+
+**两个版本**：
+
+- **IPv4**：最常见，形如 `192.168.1.100`，由4组0~255的数字组成。总量约43亿个，现已不够用。
+- **IPv6**：为了解决IPv4枯竭问题而生，形如 `2001:0db8:85a3::8a2e:0370:7334`，长度更长，地址数量近乎无限。
+
+**特殊地址**：
+
+- `127.0.0.1`（localhost）：指向**本机自己**，用于本地测试。你在自己电脑上写客户端连接 `127.0.0.1`，实际上连的就是你自己。
+- `0.0.0.0`：表示"所有可用的网络接口"（服务器监听时常用）。
+- `192.168.x.x` / `10.x.x.x` / `172.16.x.x`：私有IP地址，只能在局域网内使用，无法直接访问互联网。
+
+**在Qt中**：使用 `QHostAddress` 类来表示和操作IP地址。比如 `QHostAddress("192.168.1.100")`。
+
+------
+
+### 🚪 端口号（Port）—— 房间号
+
+**是什么**：IP地址找到了设备（哪栋楼），但设备上可能运行着多个网络程序（比如QQ、浏览器、游戏），端口号就是用来区分这些不同程序的"房间号"。
+
+**范围**：0 ~ 65535（16位整数，共65536个）
+
+| 端口范围          | 类别                             | 说明                                                         |
+| :---------------- | :------------------------------- | :----------------------------------------------------------- |
+| **0 ~ 1023**      | 知名端口（Well-known）           | 系统保留，分配给常见服务。如 HTTP=80，HTTPS=443，FTP=21，SSH=22 |
+| **1024 ~ 49151**  | 注册端口（Registered）           | 用户程序可用，但需避免与知名端口冲突。如 MySQL=3306，Redis=6379 |
+| **49152 ~ 65535** | 动态/私有端口（Dynamic/Private） | 临时分配给客户端程序，操作系统自动分配                       |
+
+**重点**：服务器需要**固定端口**（如Web服务器固定用80端口），客户端则使用**随机端口**（操作系统自动分配一个空闲的）。
+
+**在Qt中**：端口号直接用 `quint16`（无符号16位整数）表示。如 `quint16 port = 8888;`
+
+------
+
+### 🤝 协议（Protocol）—— 通信规则
+
+**是什么**：协议就是通信双方约定好的"语言和规则"。就像两个人打电话，必须都用中文或都用英文才能沟通。网络协议规定了数据怎么封装、怎么传输、怎么纠错。
+
+**常见协议**：
+
+| 协议      | 全称           | 特点                                                     | 典型应用                    |
+| :-------- | :------------- | :------------------------------------------------------- | :-------------------------- |
+| **TCP**   | 传输控制协议   | **可靠**、面向连接、有序、有重传机制，像打电话           | HTTP、HTTPS、FTP、邮件      |
+| **UDP**   | 用户数据报协议 | **不可靠**、无连接、速度快、不保证顺序，像寄信（可能丢） | 视频直播、语音通话、DNS查询 |
+| **HTTP**  | 超文本传输协议 | 基于TCP，用于Web浏览器和服务器通信                       | 网页访问、API接口           |
+| **HTTPS** | 安全版HTTP     | HTTP + SSL/TLS加密，更安全                               | 银行、支付、登录            |
+
+## 5.2 QT中的网络编程
+
+在QT中进行网络编程，一般要用到QTcpServer类（服务器端）和QTcpSocket类（客户端），这个类需要在.pro文件中添加“network”，具体如下：
+
+![image-20260714162729917](C:\Users\34122\AppData\Roaming\Typora\typora-user-images\image-20260714162729917.png)
+
+之后才在头文件中添加该类
+
+### 5.2.1 该两类的介绍
+
+#### 1. QTcpSocket（数据传输的管道）
+
+无论是客户端还是服务器端，**收发数据**都是通过 `QTcpSocket` 完成的。
+
+- **核心角色**：建立连接、发送数据、接收数据、断开连接。
+- **常用成员函数**：
+  - `void connectToHost(QString ip#ip地址, quint16 port#端口号)`：**客户端**调用，向服务器发起连接。
+  - `void write(QByteArray data)`：发送数据（字节流）。
+  - `QByteArray readAll()`：读取所有收到的数据。
+  - `void flush()`：强制将缓冲区数据立即发送出去。
+  - `void disconnectFromHost()`：断开连接。
+- **重要信号**（通过 `connect` 绑定）：
+  - `connected()`：成功连接到服务器时触发（客户端用）。
+  - `disconnected()`：连接断开时触发。
+  - `readyRead()`：**非常重要**！当收到新数据时触发
+  - `errorOccurred()`：网络错误时触发。
+
+------
+
+#### 2. QTcpServer（服务端监听器）
+
+`QTcpServer` **只做一件事**：在指定端口上"蹲守"，等待客户端的连接请求。
+
+- **核心角色**：监听端口、接受连接，并创建对应的 `QTcpSocket`。
+- **常用成员函数**：
+  - `bool listen(QHostAddress address, quint16 port)`：开始在指定 IP 和端口上监听。`QHostAddress::Any` 表示监听所有网卡。
+  - `QTcpSocket* nextPendingConnection()`：**核心方法**！在 `newConnection` 信号触发后调用，返回一个已经连接到该客户端的 `QTcpSocket` 对象（电话听筒）。
+  - `void close()`：关闭服务器，停止监听。
+  - `quint16 serverPort()`：返回监听的端口号。
+- **重要信号**：
+  - `newConnection()`：**唯一的重点**。每当有客户端成功连接时，该信号触发。你必须在对应的槽中调用 `nextPendingConnection()` 来"接起电话"。
+
+介绍完后，我们先来看看服务器端的代码：
+
+```
+#include "widget.h"
+#include "ui_widget.h"
+
+Widget::Widget(QWidget *parent) :
+    QWidget(parent),
+    ui(new Ui::Widget)
+{
+    ui->setupUi(this);
+    ui->textEdit->append("<img src=\":/诶嘿.png\" />");
+    QPixmap hu(":/沉默震耳欲聋.png");#这里是设置图片
+    name=QString("god");#设置发送信息时的名称
+    ui->label_2->setPixmap(hu);
+    server =new QTcpServer();
+    count=0;
+    if(server->listen(QHostAddress::AnyIPv4,10091)#开始监听端口){
+        qDebug()<<"sueecss";
+    }
+    else{
+        qDebug()<<"fail";
+    }
+    connect(server,&QTcpServer::newConnection,this,&Widget::newconnect)#如果有连接则执行槽函数;
+}
+
+Widget::~Widget()
+{
+    delete ui;
+}
+void Widget::newconnect(){
+    QTcpSocket *client = server->nextPendingConnection()#与客户端建立连接;
+        clientList.append(client);#添加客户端
+        count = clientList.size();
+        ui->label->setText(QString("在线人数：%1").arg(count));
+        connect(client, &QTcpSocket::readyRead, this, &Widget::ready);
+        connect(client, &QTcpSocket::disconnected, this, [this, client]() {
+            clientList.removeAll(client);
+            client->deleteLater();
+            count = clientList.size();
+            ui->label->setText(QString("在线人数：%1").arg(count));
+        });
+}
+void Widget:: ready(){
+    QTcpSocket *p=qobject_cast<QTcpSocket*>(sender());
+    QByteArray str=p->readAll();
+    ui->textEdit->append(QString::fromUtf8(str));
+}#解析发送过来的信息并转化为字符输出到屏幕上
+
+void Widget::on_pushButton_clicked()
+{
+    QString mes = ui->lineEdit->text();
+      if (mes.isEmpty()) {
+          QMessageBox::warning(this, "警告", "请输入文本");
+          return;
+      }
+
+      QString fullMsg = name + ":" + mes;
+      ui->textEdit->append(fullMsg);
+      for (QTcpSocket *client : clientList) {
+          client->write(fullMsg.toUtf8());#发送文本出去
+          client->flush();
+      }
+
+      ui->lineEdit->clear();
+}
+```
+
+下面看看客户端：
+```
+#include "widget.h"
+#include "ui_widget.h"
+
+Widget::Widget(QWidget *parent) :
+    QWidget(parent),
+    ui(new Ui::Widget)
+{
+    ui->setupUi(this);
+
+
+}
+
+Widget::~Widget()
+{
+    delete ui;
+}
+
+void Widget::on_pushButton_clicked()
+{
+    QString hu=ui->lineEdit->text();
+    QString mi=ui->lineEdit_2->text();
+    if(hu!="jin"){
+        QMessageBox::warning(this,"错误","用户名");
+        return;
+    }
+    if(mi!="jin123"){
+        QMessageBox::warning(this,"错误","密码");
+        return;
+    }
+    this->close();
+    Form *form=new Form();
+    form->show();
+}
+```
+第二个界面代码：
+```
+#include "form.h"
+#include "ui_form.h"
+
+Form::Form(QWidget *parent) :
+    QWidget(parent),
+    ui(new Ui::Form)
+{   count=0;
+    ui->setupUi(this);
+    name1=(QString)"jin";
+    so=new QTcpSocket(this);
+    connect(so,&QTcpSocket::connected,this,&Form::connect_s);
+    connect(so,&QTcpSocket::disconnected,this,&Form::connect_f);
+    connect(so,&QTcpSocket::readyRead,this,&Form::ready_con);#设置连接信号槽
+    so->connectToHost("192.168.30.128",10091);#连接到客户端
+    scrollLabel = new QLabel("手离寄吧越近，你离胜利越远", this);
+      scrollLabel->setFont(QFont("微软雅黑", 16, QFont::Bold));
+      scrollLabel->setStyleSheet("color: red; background: transparent;");
+      scrollLabel->adjustSize();
+      scrollPosX = 0;
+      scrollLabel->move(scrollPosX, 50);
+      scrollTimer = new QTimer(this);#设置滚动字幕
+      connect(scrollTimer, &QTimer::timeout, this, &Form::onScrollTimer);
+      scrollTimer->start(50);
+      imagePaths <<":/1780848522757.png"
+              <<":/1782834101285.png"
+             <<":/1949ebb49241faacb74e0c8af0c67b5dc642eec03e1cc82d.webp"
+            <<":/fa449815e407a08862f29b56a87ac4dcbf274171aa5098ed.webp"
+           <<":/Image_1783824962674_131.jpg"
+          <<":/Image_1783824969567_743.jpg";
+    time=new QTimer(this);
+    connect(time,&QTimer::timeout,this,&Form::play);
+    time->start(2000);#设置计时器以及按其播放的图片
+}
+
+Form::~Form()
+{
+    delete ui;
+}
+void Form::play(){
+    if(count>=6){
+        count=0;
+    }
+    QPixmap change(imagePaths[count]);
+    ui->label_2->setPixmap(change);
+    count++;
+}#展示图片的槽
+
+void Form::on_pushButton_clicked()
+{   qDebug()<<"发了";
+    QString mes=ui->lineEdit->text();
+    if(mes.isEmpty()){
+        QMessageBox::warning(this,"警告","请输入文本");
+    }
+    ui->textEdit->append(QString(name1+":"+mes));
+    so->write(QString(name1+":"+mes).toUtf8());#发送信息出去
+    so->flush();#可以发送得更快
+    ui->lineEdit->clear();
+
+}
+void Form::onScrollTimer()
+{
+
+    scrollPosX += 2;
+    if (scrollPosX >250) {
+        scrollPosX = 0;
+    }
+    scrollLabel->move(scrollPosX, scrollLabel->y());#滚动字幕槽函数
+}
+void Form::connect_s(){
+    qDebug()<<"连接成功";
+
+
+}
+
+void Form::connect_f(){
+    qDebug()<<"连接失败";
+    return;
+}
+void Form::ready_con(){
+    qDebug()<<"服务器准备"<<so->state();
+    QTcpSocket *p=qobject_cast<QTcpSocket*>(sender());
+    QByteArray str=p->readAll();
+    ui->textEdit->append(QString::fromUtf8(str));#接受信息并转化为字符储存起来
+}
+
+```
+
+这里我们涉及到登录界面这些，制作了两个界面。在添加时和resouerce file一致，只不过这次点的是ui设计界面。
+
+>注意一定要new一个对象，不然随着最开始界面的关闭，后面的界面也会随之关闭的。
+
+为此我们可以稍微总结一下，对于客户端来讲，只需要用到QTcpSocket类就行了，将其与服务器端连接起来并且转化一下流的格式就行了。
+
+但是对于服务器端来讲不是的，首先需要用到另一个类来对IP及端口进行设置，并且利用其 nextPendingConnection()成员函数获取获得从客户端发过来的QTcpSocket对象，然后有了这个对象之后再进行转化字符才能接受到，并且以此为跳板将信息发送回客户端。服务器端明显更为复杂一点。
