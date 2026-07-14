@@ -1,0 +1,10 @@
+<RCC>
+    <qresource prefix="/">
+        <file>../004/沉默震耳欲聋.png</file>
+        <file>../004/诶嘿.png</file>
+        <file>../004/计划通.png</file>
+        <file>沉默震耳欲聋.png</file>
+        <file>诶嘿.png</file>
+        <file>计划通.png</file>
+    </qresource>
+</RCC>
