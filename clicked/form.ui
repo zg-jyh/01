@@ -72,6 +72,19 @@
     <string/>
    </property>
   </widget>
+  <widget class="QPushButton" name="pushButton_2">
+   <property name="geometry">
+    <rect>
+     <x>60</x>
+     <y>540</y>
+     <width>461</width>
+     <height>28</height>
+    </rect>
+   </property>
+   <property name="text">
+    <string>发送图片</string>
+   </property>
+  </widget>
  </widget>
  <resources/>
  <connections/>

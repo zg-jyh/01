@@ -25,7 +25,9 @@ private slots:
     void on_pushButton_clicked();
     void connect_s();
     void connect_f();
-    void ready_con();
+    void onReadyRead();
+    void on_pushButton_2_clicked();
+    void displayImage(const QByteArray &imageData);
 
 private:
     Ui::Form *ui;
@@ -39,6 +41,10 @@ private:
     int scrollPosX;
     QTcpSocket* so;
     QString name1;
+    QByteArray m_imageBuffer;
+    quint32 m_imageSize;
+    bool m_isReadingHeader;
+    quint8 m_currentType;
 };
 
 #endif // FORM_H
